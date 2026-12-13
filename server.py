@@ -2,13 +2,28 @@ import socket
 import threading
 
 active_client = set()
-client_lock = threading.lock()
+client_lock = threading.Lock()
+
+def broadcast(message, conn):
+
+    with client_lock:
+        recipient = list(active_client)
+
+    for client in recipient:
+
+        if client == conn:
+            continue
+
+        client.sendall(message)
 
 def handle_connect(conn, addr):
-    print(f'connexion a {addr} etablie avec succes!')
-
+    print(f'connexion a {addr[0]}:{addr[1]} etablie avec succes!')
+    
     try:
         with conn:
+            with client_lock:
+                    active_client.add(conn)
+
             buffer = b''
             while True:
 
@@ -22,19 +37,14 @@ def handle_connect(conn, addr):
                 while b'\n' in buffer:
                     message, buffer = buffer.split(b'\n', 1)
 
-                    print(f'client {addr}: {message.decode('utf-8')}')
+                    print(f'{message.decode('utf-8')}')
 
-                response = f'reponse du server au message du client {addr[0]}:{addr[1]} {data.decode('utf-8')}'
-                conn.sendall(response.encode('utf-8'))
+                    response = f'{message.decode('utf-8')}\n'
+                    broadcast(response.encode('utf-8'), conn)
 
     except OSError as e:
         print(e)
 
-    finally:
-        with client_lock:
-            active_client.discard(threading.current_thread())
-
-        print(f'le serveur {addr[0]}:{addr[1]} est deconnecte')
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -42,29 +52,20 @@ server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
 HOST = "127.0.0.1"
 PORT = 8080
-first_client = False
+
 try:
     server.bind((HOST, PORT))
 
     server.listen()
 
-    server.settimeout(1.0)
 
     print(f"serveur en ecoute sur le port {HOST}:{PORT}")
 
 
     while True:
-        try:
-            conn, addr = server.accept()
-        except socket.timeout:
-            with client_lock:
-                no_client = len(active_client) == 0
-
-                if first_client and no_client:
-                    print('plus aucune connexion disponible, serveur fermee!')
-                    break
-
-            continue
+        
+        conn, addr = server.accept()
+       
         thread = threading.Thread(
             target = handle_connect,
             args = (conn, addr),
@@ -72,10 +73,9 @@ try:
         )
 
         thread.start()
-        first_client = True
 
-        with client_lock:
-            active_client.add(thread)
+
+
 
 except KeyboardInterrupt:
     print('\nconnexion interrompue')
