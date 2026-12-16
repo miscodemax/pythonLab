@@ -20,13 +20,14 @@ def receive_message(client):
                 print('\n' + message.decode('utf-8'))
                 print(f'recus a {now.strftime('%H:%M (%A %d %B %Y)')}')
 
-    except ConnectionResetError as e:
+    except OSError as e:
         print(e)
+    finally:
         client.close()
 
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-HOST = "127.0.0.1"
+HOST = "192.168.1.32"
 PORT = 8080
 try:
     pseudo = input('Donne ton pseudo avant de te connecter: ')
@@ -53,8 +54,8 @@ try:
 
     
 
-except ConnectionError:
-    print('connexion echoue!')
+except ConnectionError as e:
+    print('connexion echoue: {e}')
 
 finally:
     client.close()

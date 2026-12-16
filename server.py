@@ -13,8 +13,10 @@ def broadcast(message, conn):
 
         if client == conn:
             continue
-
-        client.sendall(message)
+        try:
+            client.sendall(message)
+        except OSError:
+            pass
 
 def handle_connect(conn, addr):
     print(f'connexion a {addr[0]}:{addr[1]} etablie avec succes!')
@@ -44,13 +46,18 @@ def handle_connect(conn, addr):
 
     except OSError as e:
         print(e)
+    finally:
+        with client_lock:
+            active_client.discard(conn)
+        print(f"Deconnexion de {addr[0]}:{addr[1]}!")
 
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 
 
 
-HOST = "127.0.0.1"
+HOST = "0.0.0.0"
 PORT = 8080
 
 try:
@@ -65,6 +72,7 @@ try:
     while True:
         
         conn, addr = server.accept()
+
        
         thread = threading.Thread(
             target = handle_connect,
